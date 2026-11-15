@@ -1,0 +1,27 @@
+# Dependências (NUNCA subir: o colega roda "npm install" e elas voltam)
+node_modules/
+
+# Gerados pelo Expo / build
+.expo/
+dist/
+web-build/
+expo-env.d.ts
+/android
+/ios
+
+# Segredos e chaves
+.env
+.env*.local
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+
+# Lixo do sistema e logs
+.DS_Store
+Thumbs.db
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+*.log
