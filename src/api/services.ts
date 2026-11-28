@@ -1,6 +1,6 @@
-import { api } from './client';
+import { api, setToken } from './client';
 import { MOCK } from '../config';
-import { Aula, Disciplina, Pauta, Presenca, Sessao, StatusPresenca } from './types';
+import { Aula, AulaBackend, DeteccaoBle, Disciplina, Pauta, Presenca, ResultadoDeteccaoBle, Sessao, StatusPresenca, TokenBle } from './types';
 
 const wait = (ms = 400) => new Promise((r) => setTimeout(r, ms));
 const MOCK_TOKEN = '0000aaaa-0000-4000-8000-00000000beef';
@@ -15,7 +15,38 @@ export async function login(email: string, senha: string): Promise<Sessao> {
     const prof = email.startsWith('prof');
     return { token: 'mock', perfil: prof ? 'PROFESSOR' : 'ALUNO', usuarioId: 'u1', nome: prof ? 'Prof. Teste' : 'Aluno Teste' };
   }
-  return (await api.post('/auth/login', { email, senha })).data;
+  const tokens = (await api.post('/auth/login', { email, senha })).data as { accessToken: string };
+  setToken(tokens.accessToken);
+  const me = (await api.get('/me')).data as {
+    usuario: { id: string; nome: string };
+    perfis: string[];
+  };
+  const perfil = me.perfis?.includes('PROFESSOR') ? 'PROFESSOR' : 'ALUNO';
+  return { token: tokens.accessToken, perfil, usuarioId: me.usuario.id, nome: me.usuario.nome };
+}
+
+export async function emitirTokenBle(): Promise<TokenBle> {
+  return (await api.post('/me/token-ble')).data;
+}
+
+export async function aulasReais(): Promise<AulaBackend[]> {
+  return (await api.get('/me/aulas', { params: { perfil: 'PROFESSOR' } })).data;
+}
+
+export async function abrirChamadaReal(id: string): Promise<void> {
+  await api.post(`/aulas/${id}/abrir-chamada`);
+}
+
+export async function fecharChamadaReal(id: string): Promise<void> {
+  await api.post(`/aulas/${id}/encerrar-chamada`);
+}
+
+export async function detectarPresencasBle(aulaId: string, alunosDetectados: DeteccaoBle[]): Promise<ResultadoDeteccaoBle[]> {
+  const resposta = (await api.post(`/aulas/${aulaId}/detectar-presenca`, {
+    aulaId,
+    alunosDetectados,
+  })).data as { resultados: ResultadoDeteccaoBle[] };
+  return resposta.resultados;
 }
 
 /* ---------- dados simulados (compartilhados entre aluno e professor) ---------- */

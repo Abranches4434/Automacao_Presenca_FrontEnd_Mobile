@@ -34,7 +34,7 @@ export default function Login() {
         <Field label="E-mail" placeholder="voce@faculdade.com" autoCapitalize="none" keyboardType="email-address" value={email} onChangeText={setEmail} />
         <Field label="Senha" placeholder="••••••••" secureTextEntry value={senha} onChangeText={setSenha} />
         <Button title="Entrar" onPress={submit} loading={loading} disabled={!email || !senha} />
-        <Text style={st.hint}>Modo teste: e-mail começando com "prof" entra como professor.</Text>
+        <Text style={st.hint}>Use seu e-mail e senha institucionais.</Text>
       </Card>
     </KeyboardAvoidingView>
   );

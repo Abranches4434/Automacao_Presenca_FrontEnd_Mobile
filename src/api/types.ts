@@ -10,3 +10,24 @@ export interface Disciplina {
 }
 export interface AlunoPauta { estudanteId: string; nome: string; matricula: string; status: StatusPresenca; registradoEm: string | null; }
 export interface Pauta { aula: Aula; alunos: AlunoPauta[]; }
+
+export interface TokenBle { identificador: string; expiraEm: string; }
+export interface DeteccaoBle { identificador: string; rssi: number; }
+export type StatusDeteccaoBle = 'REGISTRADA' | 'DUPLICADA' | 'TOKEN_INVALIDO' | 'TOKEN_EXPIRADO' | 'TOKEN_JA_USADO' | 'ALUNO_NAO_MATRICULADO' | 'IDENTIFICADOR_REPETIDO';
+export interface ResultadoDeteccaoBle {
+  identificador: string;
+  status: StatusDeteccaoBle;
+  estudanteId: string | null;
+  nome: string | null;
+  mensagem: string;
+}
+export interface AulaBackend {
+  id: string;
+  turmaId: string | null;
+  data: string;
+  horaInicio: string;
+  horaFim: string;
+  status: 'AGENDADA' | 'CHAMADA_ABERTA' | 'ENCERRADA' | 'CANCELADA';
+  sala: string | null;
+  chamadaExpiraEm: string | null;
+}

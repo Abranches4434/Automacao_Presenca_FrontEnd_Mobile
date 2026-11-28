@@ -24,7 +24,17 @@
     },
     "plugins": [
       "expo-router",
-      "react-native-ble-plx"
+      [
+        "expo-ble-kit",
+        {
+          "bluetoothAlwaysPermission": "O app usa o Bluetooth para anunciar e detectar identificadores de presença em sala.",
+          "android": {
+            "advertise": true,
+            "neverForLocation": true
+          }
+        }
+      ],
+      "expo-font"
     ]
   }
 }
