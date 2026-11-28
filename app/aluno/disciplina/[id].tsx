@@ -34,7 +34,7 @@ export default function DisciplinaAluno() {
           renderItem={({ item }) => {
             const ok = item.status !== 'FALTA';
             return (
-              <Card style={[st.row, !ok && st.rowOff]}>
+              <Card style={{ ...st.row, ...(ok ? {} : st.rowOff) }}>
                 <View style={[st.icon, ok ? st.iconOn : st.iconOff]}><CheckinIcon marcada={ok} size={26} color={ok ? '#fff' : colors.muted} /></View>
                 <View style={{ flex: 1 }}>
                   <Text style={st.date}>{fmtData(item.aulaInicio)} · aula às {fmtHM(item.aulaInicio)}</Text>

@@ -1,10 +1,10 @@
-import axios from 'axios';
+import { create } from 'axios';
 import { API_URL } from '../config';
 
 let token: string | null = null;
 export const setToken = (t: string | null) => { token = t; };
 
-export const api = axios.create({ baseURL: API_URL, timeout: 10000 });
+export const api = create({ baseURL: API_URL, timeout: 10000 });
 api.interceptors.request.use((cfg) => {
   if (token) cfg.headers.Authorization = `Bearer ${token}`;
   return cfg;
