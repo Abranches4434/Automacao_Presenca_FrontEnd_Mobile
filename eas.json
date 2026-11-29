@@ -8,9 +8,8 @@
       "developmentClient": true,
       "distribution": "internal",
       "android": {
-	"image": "latest"
+        "image": "latest"
       }
-     }
     },
     "preview": {
       "distribution": "internal"
