@@ -1,52 +1,56 @@
 # Presença Digital — App Mobile
 
-Aplicativo mobile (React Native + Expo + TypeScript) do sistema de **presença automática por proximidade (beacon BLE)**. Tem duas visões: **aluno** (registra presença e acompanha a frequência) e **professor** (abre/fecha a chamada e vê a pauta).
+App (React Native + Expo + TypeScript) de **presença automática por Bluetooth (BLE)**, conectado à API real do projeto. Três perfis:
+- **Aluno:** registra presença (Bluetooth ou código), vê frequência e histórico com hora exata.
+- **Professor:** abre/encerra a chamada, escaneia os alunos por Bluetooth, vê a pauta e lança presença manual.
+- **Administrador:** gerencia usuários, estudantes, professores, cursos, disciplinas, períodos letivos, dias não letivos, turmas, matrículas, aulas/chamadas e consulta a auditoria.
 
 ## Telas
-| Tela | Arquivo | O que faz |
-|---|---|---|
-| Login | `app/index.tsx` | E-mail e senha; direciona para aluno ou professor |
-| Aluno — início | `app/aluno/index.tsx` | Cartão de presença (registrada/não registrada) e disciplinas com frequência |
-| Aluno — disciplina | `app/aluno/disciplina/[id].tsx` | Todos os registros: dia, hora da aula e hora exata do registro |
-| Professor — início | `app/professor/index.tsx` | Aulas de hoje, abrir/fechar chamada, token do beacon |
-| Professor — pauta | `app/professor/aula/[id].tsx` | Lista completa de alunos com status e hora do registro |
+| Tela | Arquivo |
+|---|---|
+| Login | `app/index.tsx` |
+| Troca de senha (primeiro acesso com senha temporária; "Alterar minha senha") | `app/trocar-senha.tsx` |
+| Aluno | `app/aluno/index.tsx` · `app/aluno/disciplina/[id].tsx` |
+| Professor | `app/professor/index.tsx` · `app/professor/aula/[id].tsx` |
+| Administrador | `app/admin/index.tsx` (menu) · `app/admin/[recurso]/index.tsx` (lista) · `detalhe.tsx` · `form.tsx` |
 
-## Como rodar
-**Precisa de:** [Node.js LTS](https://nodejs.org) e o app **Expo Go** no celular (celular e PC na mesma rede Wi‑Fi).
+## Configurar o endereço do servidor
+O app lê `EXPO_PUBLIC_API_URL`:
+- **APK:** edite `eas.json` e troque `https://COLOQUE-AQUI-A-URL-DO-BACK` pela URL do servidor (nos perfis `preview`, `development` e `production`).
+- **Desenvolvimento:** copie `.env.example` para `.env` e ajuste.
+
+⚠ O servidor deve usar **HTTPS**. O Android bloqueia `http://` em app instalado (APK). Se o back só tiver `http://`, instale `expo-build-properties` e libere `usesCleartextTraffic` (ou publique com HTTPS).
+
+## Gerar o APK
 ```bash
-npm install            # recria a pasta node_modules (ela não vai para o Git)
-npx expo start --go
+npm install
+npm install -g eas-cli
+eas login
+eas build -p android --profile preview
 ```
-Escaneie o QR Code **dentro do Expo Go** (botão *Scan QR code*).
+O build roda na nuvem do Expo (10 a 20 min) e entrega um **link/QR** para baixar e instalar o APK. O APK inclui o módulo nativo de Bluetooth (`expo-ble-kit`, já configurado em `app.json`).
 
-> Windows/PowerShell: se aparecer erro de "execução de scripts desabilitada", rode uma vez
-> `Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned`.
-
-**Login de teste:** qualquer e-mail e senha. E-mail começando com `prof` entra como **professor**; qualquer outro entra como **aluno**.
-
-## Dados simulados (MOCK) × API real
-Enquanto o back não entrega os endpoints, o app usa dados simulados. As flags ficam em `src/config.ts`:
-```ts
-export const MOCK = { auth: true, aulas: true, disciplinas: true, presencas: true, ble: true };
+## Rodar em desenvolvimento
+```bash
+npm install
+npx expo start --go          # Expo Go: tudo funciona, exceto Bluetooth
 ```
-Quando um endpoint ficar pronto, troque a flag correspondente para `false` e ajuste `API_URL`
-(emulador Android: `http://10.0.2.2:8080` · celular físico: `http://IP_DO_PC:8080`).
-Lista completa do que falta no back: [`docs/BACKEND_ENDPOINTS.md`](docs/BACKEND_ENDPOINTS.md).
+Para testar o Bluetooth sem gerar APK final, crie o app de desenvolvimento (`eas build --profile development --platform android`), instale e use `npx expo start --dev-client`.
+
+## Bluetooth (resumo)
+O **aluno** pede um identificador de uso único (`POST /me/token-ble`) e o transmite; o **professor** escaneia e envia os identificadores (`POST /aulas/{id}/detectar-presenca`). Código em `src/ble/`. Funciona só em celular físico, com o app instalado.
+
+## Como funciona a área do administrador
+Os cadastros são descritos em **`src/admin/recursos.ts`** (campos, filtros, ações e quando cada ação aparece). Telas genéricas (lista, detalhe, formulário) leem essa descrição. Para incluir um novo cadastro ou ação, basta editar esse arquivo.
 
 ## Estrutura
 ```
 app/            telas (o nome do arquivo é a rota — Expo Router)
-src/api/        chamadas à API (services.ts), tipos e cliente HTTP
-src/components/ componentes reutilizáveis (Card, Button, Field, Badge...)
-src/context/    sessão do usuário (login)
-src/ble/        leitura do beacon (simulada por enquanto)
+src/admin/      catálogo dos cadastros do administrador e funções de execução
+src/api/        chamadas à API, tipos e cliente HTTP com renovação de token
+src/ble/        Bluetooth (anunciar, escanear, parâmetros)
+src/components/ componentes (cartão, botão, campo, tag, formulário, seletor)
 src/theme.ts    cores, raios e sombras
-src/utils/      formatação de data e hora
-docs/           documentos para back e design
+docs/           pedidos ao back e guia de design
 ```
-
-## Design
-Cores, componentes e padrões (mobile e web) em [`docs/FRONTEND_DESIGN.md`](docs/FRONTEND_DESIGN.md). Para mudar o visual, edite `src/theme.ts` (cores) e `src/components/ui.tsx` (botões, cartões, campos).
-
-## Bluetooth real (próxima etapa)
-Requer celular físico e *development build* (`expo-dev-client`); **não funciona no Expo Go**. A integração com o beacon ainda será definida pelo grupo.
+Design: [`docs/FRONTEND_DESIGN.md`](docs/FRONTEND_DESIGN.md) · Pedidos ao back: [`docs/PEDIDOS_PARA_O_BACK.md`](docs/PEDIDOS_PARA_O_BACK.md)

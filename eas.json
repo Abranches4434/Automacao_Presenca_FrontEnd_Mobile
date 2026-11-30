@@ -10,14 +10,25 @@
       "environment": "development",
       "android": {
         "image": "latest"
+      },
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://COLOQUE-AQUI-A-URL-DO-BACK"
       }
     },
     "preview": {
       "distribution": "internal",
-      "environment": "preview"
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://COLOQUE-AQUI-A-URL-DO-BACK"
+      }
     },
     "production": {
-      "autoIncrement": true
+      "autoIncrement": true,
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://COLOQUE-AQUI-A-URL-DO-BACK"
+      }
     }
   },
   "submit": {

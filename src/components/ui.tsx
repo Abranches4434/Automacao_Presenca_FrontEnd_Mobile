@@ -21,11 +21,11 @@ export function Button({ title, onPress, loading, disabled, variant = 'primary' 
 }
 
 export function Field(props: TextInputProps & { label: string }) {
-  const { label, ...rest } = props;
+  const { label, style, ...rest } = props;
   return (
     <View style={{ gap: 6 }}>
       <Text style={s.label}>{label}</Text>
-      <TextInput placeholderTextColor="#9AAAB8" style={s.input} {...rest} />
+      <TextInput placeholderTextColor="#9AAAB8" style={[s.input, style]} {...rest} />
     </View>
   );
 }
@@ -40,10 +40,22 @@ const BADGES = {
   PRESENTE: { bg: colors.primarySoft, fg: colors.primary, txt: 'Presente' },
   MANUAL: { bg: colors.warningSoft, fg: colors.warning, txt: 'Manual' },
   FALTA: { bg: colors.dangerSoft, fg: colors.danger, txt: 'Falta' },
+  JUSTIFICADA: { bg: '#DCEBF7', fg: colors.primaryDark, txt: 'Justificada' },
+  PENDENTE: { bg: '#EEF2F5', fg: colors.muted, txt: 'Aguardando' },
 } as const;
 export function Badge({ status }: { status: keyof typeof BADGES }) {
   const b = BADGES[status];
   return <View style={[s.badge, { backgroundColor: b.bg }]}><Text style={{ color: b.fg, fontWeight: '700', fontSize: 12 }}>{b.txt}</Text></View>;
+}
+
+const TONS = {
+  ok: { bg: colors.primarySoft, fg: colors.primary }, alerta: { bg: colors.warningSoft, fg: colors.warning },
+  erro: { bg: colors.dangerSoft, fg: colors.danger }, neutro: { bg: '#EEF2F5', fg: colors.muted },
+} as const;
+export type Tom = keyof typeof TONS;
+export function Tag({ texto, tom = 'neutro' }: { texto: string; tom?: Tom }) {
+  const t = TONS[tom];
+  return <View style={[s.badge, { backgroundColor: t.bg }]}><Text style={{ color: t.fg, fontWeight: '700', fontSize: 12 }}>{texto}</Text></View>;
 }
 
 export function ScreenHeader({ title, subtitle, onBack, right, style }:

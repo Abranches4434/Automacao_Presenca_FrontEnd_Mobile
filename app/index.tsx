@@ -1,96 +1,53 @@
 import { useState } from 'react';
-import {
-  Alert,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from 'react-native';
+import { Alert, KeyboardAvoidingView, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { errMsg } from '../src/api/client';
 import { useAuth } from '../src/context/AuthContext';
+import { errMsg } from '../src/api/client';
+import { Button, Card, Field } from '../src/components/ui';
+import { colors } from '../src/theme';
 
-export default function LoginScreen() {
+export default function Login() {
   const [email, setEmail] = useState('');
   const [senha, setSenha] = useState('');
   const [loading, setLoading] = useState(false);
   const { entrar } = useAuth();
   const router = useRouter();
 
-  async function handleLogin() {
+  const submit = async () => {
     setLoading(true);
     try {
-      const sessao = await entrar(email.trim(), senha);
-      const perfis = sessao.perfis ?? [];
-      if (perfis.includes('ADMIN')) router.replace('/admin');
-      else if (sessao.perfil === 'PROFESSOR') router.replace('/professor');
-      else router.replace('/aluno');
-    } catch (e) {
-      Alert.alert('Erro no Login', String(errMsg(e)));
-    } finally {
-      setLoading(false);
-    }
-  }
+      const s = await entrar(email.trim(), senha);
+      router.replace(s.senhaTemporaria ? '/trocar-senha' : s.perfil === 'ADMIN' ? '/admin' : s.perfil === 'PROFESSOR' ? '/professor' : '/aluno');
+    } catch (e) { Alert.alert('Falha no login', String(errMsg(e))); }
+    finally { setLoading(false); }
+  };
 
+  // KeyboardAvoidingView empurra o conteúdo acima do teclado; o ScrollView garante que dá para rolar até os campos.
   return (
-    <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      style={styles.container}
-    >
-      <ScrollView contentContainerStyle={styles.scrollContainer} keyboardShouldPersistTaps="handled">
-        <View style={styles.formContainer}>
-          <Text style={styles.title}>Automação de Presença</Text>
-
-          <TextInput
-            style={styles.input}
-            placeholder="E-mail institucional"
-            placeholderTextColor="#888"
-            autoCapitalize="none"
-            keyboardType="email-address"
-            value={email}
-            onChangeText={setEmail}
-          />
-
-          <TextInput
-            style={styles.input}
-            placeholder="Senha"
-            placeholderTextColor="#888"
-            secureTextEntry
-            value={senha}
-            onChangeText={setSenha}
-          />
-
-          <TouchableOpacity
-            style={styles.button}
-            onPress={handleLogin}
-            disabled={!email || !senha || loading}
-          >
-            <Text style={styles.buttonText}>{loading ? 'Entrando...' : 'Entrar'}</Text>
-          </TouchableOpacity>
+    <KeyboardAvoidingView style={st.c} behavior="padding">
+      <ScrollView contentContainerStyle={st.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+        <View style={st.hero}>
+          <View style={st.logo}><MaterialCommunityIcons name="map-marker-check" size={46} color={colors.primary} /></View>
+          <Text style={st.title}>Presença Digital</Text>
+          <Text style={st.sub}>Chamada automática por proximidade</Text>
         </View>
+        <Card style={st.form}>
+          <Field label="E-mail" placeholder="voce@faculdade.com" autoCapitalize="none" autoCorrect={false} keyboardType="email-address" value={email} onChangeText={setEmail} />
+          <Field label="Senha" placeholder="••••••••" secureTextEntry value={senha} onChangeText={setSenha} onSubmitEditing={submit} />
+          <Button title="Entrar" onPress={submit} loading={loading} disabled={!email || !senha} />
+        </Card>
       </ScrollView>
     </KeyboardAvoidingView>
   );
 }
-
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f5f6fa' },
-  scrollContainer: { flexGrow: 1, justifyContent: 'center', padding: 20 },
-  formContainer: { backgroundColor: '#fff', padding: 24, borderRadius: 12, elevation: 4 },
-  title: { fontSize: 24, fontWeight: 'bold', marginBottom: 24, textAlign: 'center', color: '#2f3640' },
-  input: {
-    borderWidth: 1,
-    borderColor: '#dcdde1',
-    padding: 12,
-    borderRadius: 8,
-    marginBottom: 16,
-    fontSize: 16,
-    backgroundColor: '#fbc53110',
-  },
-  button: { backgroundColor: '#40739e', padding: 14, borderRadius: 8, alignItems: 'center' },
-  buttonText: { color: '#fff', fontSize: 16, fontWeight: 'bold' },
+const st = StyleSheet.create({
+  c: { flex: 1, backgroundColor: colors.primaryDark },
+  scroll: { flexGrow: 1, justifyContent: 'center', paddingVertical: 24 },
+  hero: { alignItems: 'center', gap: 8, marginBottom: 24 },
+  logo: { width: 88, height: 88, borderRadius: 28, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
+  title: { fontSize: 30, fontWeight: '800', color: '#fff' },
+  sub: { color: colors.onPrimarySoft, fontSize: 15 },
+  form: { margin: 16, padding: 20, gap: 16, borderRadius: 24 },
+  hint: { textAlign: 'center', color: colors.muted, fontSize: 12 },
 });

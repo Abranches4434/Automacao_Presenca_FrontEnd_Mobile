@@ -9,15 +9,17 @@ import { colors } from '../../../src/theme';
 import { fmtData, fmtHM, fmtHora } from '../../../src/utils/format';
 
 export default function DisciplinaAluno() {
-  const { id, nome } = useLocalSearchParams<{ id: string; nome: string }>();
+  const { id, nome, freq } = useLocalSearchParams<{ id: string; nome: string; freq?: string }>();
   const router = useRouter();
   const [lista, setLista] = useState<Presenca[]>([]);
   useFocusEffect(useCallback(() => {
-    presencasDaDisciplina(id).then(setLista).catch((e) => Alert.alert('Erro', String(errMsg(e))));
+    presencasDaDisciplina(id).then(setLista).catch((e) => Alert.alert('Erro', errMsg(e)));
   }, [id]));
 
-  const presentes = lista.filter((p) => p.status !== 'FALTA').length;
-  const pct = lista.length ? Math.round((presentes / lista.length) * 100) : 100;
+  const presente = (p: Presenca) => p.status === 'PRESENTE' || p.status === 'MANUAL';
+  const presentes = lista.filter(presente).length;
+  const faltas = lista.filter((p) => p.status === 'FALTA').length;
+  const pct = freq ?? String(lista.length ? Math.round((presentes / lista.length) * 100) : 100);
 
   return (
     <View style={st.c}>
@@ -26,20 +28,21 @@ export default function DisciplinaAluno() {
         <View style={st.stats}>
           <Card style={st.stat}><Text style={st.num}>{pct}%</Text><Text style={st.lbl}>Frequência</Text></Card>
           <Card style={st.stat}><Text style={st.num}>{presentes}</Text><Text style={st.lbl}>Presenças</Text></Card>
-          <Card style={st.stat}><Text style={[st.num, { color: colors.danger }]}>{lista.length - presentes}</Text><Text style={st.lbl}>Faltas</Text></Card>
+          <Card style={st.stat}><Text style={[st.num, { color: colors.danger }]}>{faltas}</Text><Text style={st.lbl}>Faltas</Text></Card>
         </View>
         <Text style={st.h}>Registros de presença</Text>
         <FlatList data={lista} keyExtractor={(p) => p.id} contentContainerStyle={{ gap: 10, paddingBottom: 24 }}
           ListEmptyComponent={<Text style={{ color: colors.muted }}>Nenhuma aula registrada ainda.</Text>}
           renderItem={({ item }) => {
-            const ok = item.status !== 'FALTA';
+            const ok = presente(item);
             return (
-              <Card style={{ ...st.row, ...(ok ? {} : st.rowOff) }}>
+              <Card style={[st.row, !ok && st.rowOff]}>
                 <View style={[st.icon, ok ? st.iconOn : st.iconOff]}><CheckinIcon marcada={ok} size={26} color={ok ? '#fff' : colors.muted} /></View>
                 <View style={{ flex: 1 }}>
                   <Text style={st.date}>{fmtData(item.aulaInicio)} · aula às {fmtHM(item.aulaInicio)}</Text>
                   <Text style={{ color: colors.muted }}>
-                    {item.registradoEm ? `Registrado às ${fmtHora(item.registradoEm)}` : 'Sem registro de presença'}
+                    {item.registradoEm ? `Registrado às ${fmtHora(item.registradoEm)}`
+                      : item.status === 'FALTA' ? 'Sem registro de presença' : 'Hora do registro não informada pelo servidor'}
                   </Text>
                 </View>
                 <Badge status={item.status} />

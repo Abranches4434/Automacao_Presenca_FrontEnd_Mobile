@@ -1,154 +1,134 @@
-import { api, setToken } from './client';
-import { MOCK } from '../config';
-import { Aula, AulaBackend, DeteccaoBle, Disciplina, Pauta, Presenca, ResultadoDeteccaoBle, Sessao, StatusPresenca, TokenBle } from './types';
+import { api, getRefreshToken, setTokens } from './client';
+import { Aula, DeteccaoBle, Disciplina, Pauta, Presenca, ResultadoDeteccaoBle, Sessao, StatusPresenca, TokenBle } from './types';
 
-const wait = (ms = 400) => new Promise((r) => setTimeout(r, ms));
-const MOCK_TOKEN = '0000aaaa-0000-4000-8000-00000000beef';
-const p2 = (n: number) => String(n).padStart(2, '0');
-const agora = () => { const d = new Date(); return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}T${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}`; };
+const page = (d: any): any[] => (Array.isArray(d) ? d : d?.content ?? []);
+const hm = (t: string) => t.slice(0, 5);
+const iso = (data: string, hora: string) => `${data}T${hora.length === 5 ? hora + ':00' : hora}`;
+const situacao = (s?: string | null, origem?: string | null): StatusPresenca =>
+  s === 'PRESENTE' ? (origem === 'PROFESSOR' ? 'MANUAL' : 'PRESENTE') : s === 'AUSENTE' ? 'FALTA' : s === 'JUSTIFICADA' ? 'JUSTIFICADA' : 'PENDENTE';
 
-/* ======= AINDA NÃO EXISTEM NO BACKEND (simulados; contrato em docs/BACKEND_ENDPOINTS.md) ======= */
+/* ===================== AUTENTICAÇÃO ===================== */
+// Lê os claims de um JWT (só ASCII). Usado apenas como alternativa se o /me falhar.
+function decodeJwt(token: string): any {
+  const abc = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+  const p = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/').replace(/=+$/, '');
+  let bits = '', out = '';
+  for (const ch of p) bits += abc.indexOf(ch).toString(2).padStart(6, '0');
+  for (let i = 0; i + 8 <= bits.length; i += 8) out += String.fromCharCode(parseInt(bits.slice(i, i + 8), 2));
+  return JSON.parse(out);
+}
+const SEM_PERFIL = 'Este usuário não tem perfil de administrador, professor ou aluno.';
 
 export async function login(email: string, senha: string): Promise<Sessao> {
-  if (MOCK.auth) {
-    await wait();
-    const prof = email.startsWith('prof');
-    return { token: 'mock', perfil: prof ? 'PROFESSOR' : 'ALUNO', usuarioId: 'u1', nome: prof ? 'Prof. Teste' : 'Aluno Teste' };
-  }
-  const tokens = (await api.post('/auth/login', { email, senha })).data as { accessToken: string };
-  setToken(tokens.accessToken);
-  const me = (await api.get('/me')).data as {
-    usuario: { id: string; nome: string };
-    perfis: string[];
-  };
-  const perfil = me.perfis?.includes('PROFESSOR') ? 'PROFESSOR' : 'ALUNO';
-  return { token: tokens.accessToken, perfil, perfis: me.perfis, usuarioId: me.usuario.id, nome: me.usuario.nome };
+  const { data: t } = await api.post('/auth/login', { email, senha });
+  setTokens(t.accessToken, t.refreshToken);
+  let me: any = null;
+  try { me = (await api.get('/me')).data; } // permitido mesmo com senha temporária
+  catch { /* alternativa: dados do próprio token */ }
+  try {
+    if (me) {
+      const admin = !!me.usuario?.administrador || (me.perfis ?? []).some((p: string) => /ADMIN/i.test(p));
+      if (!admin && !me.professor && !me.estudante) throw new Error(SEM_PERFIL);
+      return { perfil: admin ? 'ADMIN' : me.professor ? 'PROFESSOR' : 'ALUNO', usuarioId: me.usuario.id, nome: me.usuario.nome,
+        estudanteId: me.estudante?.id, professorId: me.professor?.id, senhaTemporaria: !!t.senhaTemporaria };
+    }
+    const c = decodeJwt(t.accessToken);
+    const admin = (c.roles ?? []).some((p: string) => /ADMIN/i.test(p));
+    if (!admin && !c.professorId && !c.estudanteId) throw new Error(SEM_PERFIL);
+    return { perfil: admin ? 'ADMIN' : c.professorId ? 'PROFESSOR' : 'ALUNO', usuarioId: c.sub,
+      nome: c.nome ?? String(c.email ?? 'Usuário').split('@')[0], estudanteId: c.estudanteId, professorId: c.professorId, senhaTemporaria: !!t.senhaTemporaria };
+  } catch (e) { setTokens(null, null); throw e; }
+}
+export async function logout(): Promise<void> {
+  const r = getRefreshToken();
+  setTokens(null, null);
+  if (r) { try { await api.post('/auth/logout', { refreshToken: r }); } catch { /* já saiu do app */ } }
+}
+export async function trocarSenha(senhaAntiga: string, novaSenha: string): Promise<void> {
+  await api.patch('/me/senha', { senhaAntiga, novaSenha });
 }
 
+/* ===================== ALUNO ===================== */
+export async function minhasDisciplinas(): Promise<Disciplina[]> {
+  const [mats, hoje] = await Promise.all([
+    api.get('/me/matriculas', { params: { situacao: 'ATIVA', size: 100 } }).then((r) => page(r.data)),
+    api.get('/me/aulas').then((r) => page(r.data)),
+  ]);
+  return Promise.all(mats.map(async (m: any): Promise<Disciplina> => {
+    const f = (await api.get(`/me/matriculas/${m.id}/presencas`)).data;
+    const deHoje = hoje.filter((a: any) => a.turmaId === m.turma.id);
+    const feita = (a: any) => a.minhaPresenca?.situacao === 'PRESENTE';
+    const aula = deHoje.find((a: any) => a.status === 'CHAMADA_ABERTA' && !feita(a)) ?? deHoje.find(feita) ?? deHoje.find((a: any) => a.status === 'CHAMADA_ABERTA');
+    return {
+      id: m.id, nome: m.turma.disciplinaNome, professor: m.turma.professorNome ?? '',
+      frequencia: f.resumo?.frequenciaParcial ?? null, emRisco: !!f.resumo?.emRisco,
+      totalAulas: f.resumo?.totalAulas ?? 0, presencas: f.resumo?.aulasPresentes ?? 0,
+      aulaAtual: aula ? { aulaId: aula.id, horario: hm(aula.horaInicio), aberta: aula.status === 'CHAMADA_ABERTA',
+        presente: feita(aula), registradoEm: aula.minhaPresenca?.registradaEm ?? null } : null,
+    };
+  }));
+}
+
+export async function presencasDaDisciplina(matriculaId: string): Promise<Presenca[]> {
+  const f = (await api.get(`/me/matriculas/${matriculaId}/presencas`)).data;
+  return (f.aulas ?? []).filter((a: any) => a.situacao).map((a: any): Presenca => ({
+    id: a.aulaId, aulaId: a.aulaId, disciplina: f.disciplinaNome, aulaInicio: iso(a.data, a.horaInicio),
+    registradoEm: a.registradaEm ?? null, status: situacao(a.situacao, a.origem),
+  })).sort((a: Presenca, b: Presenca) => b.aulaInicio.localeCompare(a.aulaInicio));
+}
+
+export async function registrarPresenca(aulaId: string, codigo: string): Promise<void> {
+  await api.post(`/aulas/${aulaId}/checkin`, { codigo: codigo.trim().toUpperCase() });
+}
+
+// Aluno: pede ao back um identificador de uso único (UUID) para transmitir por Bluetooth.
 export async function emitirTokenBle(): Promise<TokenBle> {
   return (await api.post('/me/token-ble')).data;
 }
 
-export async function aulasReais(): Promise<AulaBackend[]> {
-  return (await api.get('/me/aulas', { params: { perfil: 'PROFESSOR' } })).data;
+/* ===================== PROFESSOR ===================== */
+// Código e expiração da chamada aberta (o back só deixa o professor da turma consultar).
+async function chamada(id: string): Promise<{ codigo: string; expiraEm: string } | null> {
+  try { return (await api.get(`/aulas/${id}/chamada`)).data; } catch { return null; }
 }
+const toAula = (a: any, c: { codigo: string; expiraEm: string } | null): Aula => ({
+  id: a.id, turmaId: a.turmaId, disciplina: a.disciplinaNome ?? 'Turma', turmaCodigo: a.turmaCodigo,
+  horario: `${hm(a.horaInicio)} – ${hm(a.horaFim)}`, status: a.status, aberta: a.status === 'CHAMADA_ABERTA',
+  codigo: c?.codigo ?? null, expiraEm: c?.expiraEm ?? a.chamadaExpiraEm ?? null,
+});
 
-export async function abrirChamadaReal(id: string): Promise<void> {
-  await api.post(`/aulas/${id}/abrir-chamada`);
-}
-
-export async function fecharChamadaReal(id: string): Promise<void> {
-  await api.post(`/aulas/${id}/encerrar-chamada`);
-}
-
-export async function detectarPresencasBle(aulaId: string, alunosDetectados: DeteccaoBle[]): Promise<ResultadoDeteccaoBle[]> {
-  const resposta = (await api.post(`/aulas/${aulaId}/detectar-presenca`, {
-    aulaId,
-    alunosDetectados,
-  })).data as { resultados: ResultadoDeteccaoBle[] };
-  return resposta.resultados;
-}
-
-/* ---------- dados simulados (compartilhados entre aluno e professor) ---------- */
-const DISCS = [
-  { id: 'd-tcd', nome: 'Tecnologia de Comunicação de Dados', professor: 'Prof. Teste' },
-  { id: 'd-bd', nome: 'Banco de Dados', professor: 'Profa. Marina' },
-];
-let mockAulas: Aula[] = [
-  { id: 'aula-tcd', disciplinaId: 'd-tcd', disciplina: DISCS[0].nome, horario: '19:00', aberta: false },
-  { id: 'aula-bd', disciplinaId: 'd-bd', disciplina: DISCS[1].nome, horario: '20:50', aberta: false },
-];
-// Histórico do "Aluno Teste". Repare: 03/11 tem duas aulas seguidas (19:00 e 19:50), cada uma com sua hora de registro.
-const P = (id: string, d: number, ini: string, reg: string | null, status: StatusPresenca): Presenca =>
-  ({ id, aulaId: 'a' + id, disciplinaId: DISCS[d].id, disciplina: DISCS[d].nome, aulaInicio: ini, registradoEm: reg, status });
-let mockPresencas: Presenca[] = [
-  P('5', 1, '2026-11-06T20:50:00', '2026-11-06T20:51:09', 'PRESENTE'),
-  P('4', 0, '2026-11-05T19:00:00', null, 'FALTA'),
-  P('3', 1, '2026-11-04T20:50:00', '2026-11-04T21:05:33', 'MANUAL'),
-  P('2', 0, '2026-11-03T19:50:00', '2026-11-03T19:52:10', 'PRESENTE'),
-  P('1', 0, '2026-11-03T19:00:00', '2026-11-03T19:02:41', 'PRESENTE'),
-];
-const ALUNOS: [string, string, string][] = [
-  ['e1', 'Aluno Teste', '2026001'], ['e2', 'Ana Beatriz Lima', '2026002'], ['e3', 'Bruno Souza', '2026003'],
-  ['e4', 'Carla Menezes', '2026004'], ['e5', 'Diego Ferreira', '2026005'], ['e6', 'Elisa Moreira', '2026006'],
-];
-const hoje = agora().slice(0, 10);
-type Reg = { status: StatusPresenca; registradoEm: string };
-const mockRegs: Record<string, Record<string, Reg>> = {
-  'aula-tcd': {
-    e2: { status: 'PRESENTE', registradoEm: `${hoje}T19:01:12` },
-    e3: { status: 'PRESENTE', registradoEm: `${hoje}T19:03:40` },
-    e4: { status: 'MANUAL', registradoEm: `${hoje}T19:20:05` },
-  },
-  'aula-bd': {},
-};
-
-/* ---------- Professor ---------- */
 export async function aulasHoje(): Promise<Aula[]> {
-  if (MOCK.aulas) { await wait(200); return [...mockAulas]; }
-  return (await api.get('/aulas/hoje')).data;
+  const aulas = await api.get('/me/aulas', { params: { perfil: 'PROFESSOR' } }).then((r) => page(r.data));
+  return Promise.all(aulas.map(async (a: any) => toAula(a, a.status === 'CHAMADA_ABERTA' ? await chamada(a.id) : null)));
 }
-export async function abrirChamada(id: string): Promise<void> {
-  if (MOCK.aulas) { await wait(); mockAulas = mockAulas.map((a) => a.id === id ? { ...a, aberta: true, tokenBle: MOCK_TOKEN } : a); return; }
-  await api.post(`/aulas/${id}/abrir`);
-}
-export async function fecharChamada(id: string): Promise<void> {
-  if (MOCK.aulas) { await wait(); mockAulas = mockAulas.map((a) => a.id === id ? { ...a, aberta: false, tokenBle: null } : a); return; }
-  await api.post(`/aulas/${id}/fechar`);
-}
-// Chamada/pauta completa: todos os alunos matriculados, com status e hora do registro.
-export async function pautaDaAula(id: string): Promise<Pauta> {
-  if (MOCK.aulas) {
-    await wait(200);
-    const aula = mockAulas.find((a) => a.id === id)!;
-    return { aula, alunos: ALUNOS.map(([estudanteId, nome, matricula]) => {
-      const r = mockRegs[id]?.[estudanteId];
-      return { estudanteId, nome, matricula, status: r?.status ?? 'FALTA', registradoEm: r?.registradoEm ?? null };
-    }) };
-  }
-  return (await api.get(`/aulas/${id}/chamada`)).data;
+export async function abrirChamada(id: string): Promise<void> { await api.post(`/aulas/${id}/abrir-chamada`, {}); }
+export async function encerrarChamada(id: string): Promise<void> { await api.post(`/aulas/${id}/encerrar-chamada`); }
+
+// Pauta de presença: matrículas ativas da turma + registros da aula (quem não registrou fica PENDENTE).
+export async function pautaDaAula(aulaId: string): Promise<Pauta> {
+  const aula = (await api.get(`/aulas/${aulaId}`)).data;
+  const [mats, pres, ch] = await Promise.all([
+    api.get(`/turmas/${aula.turmaId}/matriculas`, { params: { situacao: 'ATIVA', size: 100 } }).then((r) => page(r.data)),
+    api.get(`/aulas/${aulaId}/presencas`).then((r) => r.data as any[]),
+    aula.status === 'CHAMADA_ABERTA' ? chamada(aulaId) : Promise.resolve(null),
+  ]);
+  const porMat = new Map<string, any>(pres.map((p): [string, any] => [p.matriculaId, p]));
+  const alunos = mats.map((m: any) => {
+    const p = porMat.get(m.id);
+    return { matriculaId: m.id, nome: m.estudante.nome, matricula: m.estudante.registroAcademico,
+      status: p ? situacao(p.situacao, p.origem) : aula.status === 'ENCERRADA' ? 'FALTA' : 'PENDENTE', registradoEm: p?.registradaEm ?? null };
+  }).sort((a: any, b: any) => a.nome.localeCompare(b.nome));
+  const a = toAula(aula, ch);
+  return { aula: a, disciplina: a.disciplina, alunos };
 }
 
-/* ---------- Aluno ---------- */
-export async function minhasDisciplinas(): Promise<Disciplina[]> {
-  if (MOCK.disciplinas) {
-    await wait(200);
-    return DISCS.map((d) => {
-      const regs = mockPresencas.filter((p) => p.disciplinaId === d.id);
-      const aula = mockAulas.find((a) => a.disciplinaId === d.id);
-      return { ...d, totalAulas: regs.length, presencas: regs.filter((p) => p.status !== 'FALTA').length,
-        aulaAtual: aula ? { aulaId: aula.id, horario: aula.horario, aberta: aula.aberta, registradoEm: mockRegs[aula.id]?.e1?.registradoEm ?? null } : null };
-    });
-  }
-  return (await api.get('/disciplinas/minhas')).data;
-}
-export async function presencasDaDisciplina(disciplinaId: string): Promise<Presenca[]> {
-  if (MOCK.presencas) {
-    await wait(200);
-    return mockPresencas.filter((p) => p.disciplinaId === disciplinaId).sort((a, b) => b.aulaInicio.localeCompare(a.aulaInicio));
-  }
-  return (await api.get('/presencas/minhas', { params: { disciplinaId } })).data;
-}
-export async function registrarPresenca(tokenBle: string): Promise<void> {
-  if (MOCK.presencas) {
-    await wait();
-    const aula = mockAulas.find((a) => a.aberta) ?? mockAulas[0]; // no mock, sem chamada aberta usa a 1ª aula
-    if (mockRegs[aula.id].e1) throw new Error('Você já registrou presença nesta aula.');
-    const t = agora();
-    mockRegs[aula.id].e1 = { status: 'PRESENTE', registradoEm: t };
-    mockPresencas = [{ id: String(Date.now()), aulaId: aula.id, disciplinaId: aula.disciplinaId, disciplina: aula.disciplina,
-      aulaInicio: `${t.slice(0, 10)}T${aula.horario}:00`, registradoEm: t, status: 'PRESENTE' }, ...mockPresencas];
-    return;
-  }
-  await api.post('/presencas/registrar', { tokenBle });
+// Presença manual pelo professor.
+export async function lancarPresenca(aulaId: string, matriculaId: string): Promise<void> {
+  await api.put(`/aulas/${aulaId}/presencas`, { itens: [{ matriculaId, situacao: 'PRESENTE' }] });
 }
 
-/* ======= JÁ EXISTEM NO BACKEND (reais; ainda sem tela) ======= */
-// cpf só dígitos (máx 11), senha >= 8. Aluno usa "usuarioId"; professor usa "userId".
-export async function cadastrarAluno(d: { nome: string; email: string; senha: string; cpf: string; cursoId: string }) {
-  const u = (await api.post('/usuarios', { nome: d.nome, email: d.email, senha: d.senha, cpf: d.cpf })).data;
-  return (await api.post('/estudantes', { usuarioId: u.id, cursoId: d.cursoId })).data;
-}
-export async function listarCursos() {
-  return (await api.get('/cursos', { params: { size: 50 } })).data.content as { id: string; nome: string }[];
+// Professor: envia os identificadores Bluetooth detectados no escaneamento.
+export async function detectarPresencas(aulaId: string, alunosDetectados: DeteccaoBle[]): Promise<ResultadoDeteccaoBle[]> {
+  const { data } = await api.post(`/aulas/${aulaId}/detectar-presenca`, { aulaId, alunosDetectados });
+  return data.resultados ?? [];
 }
