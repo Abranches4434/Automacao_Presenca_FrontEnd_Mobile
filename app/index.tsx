@@ -1,40 +1,50 @@
-// app/index.tsx
-import React, { useState } from 'react';
-import { 
-  StyleSheet, Text, View, TextInput, TouchableOpacity, 
-  KeyboardAvoidingView, Platform, ScrollView, Alert 
+import { useState } from 'react';
+import {
+  Alert,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
 } from 'react-native';
-import { useAuth } from '../src/context/AuthContext';
 import { useRouter } from 'expo-router';
+import { errMsg } from '../src/api/client';
+import { useAuth } from '../src/context/AuthContext';
 
 export default function LoginScreen() {
   const [email, setEmail] = useState('');
   const [senha, setSenha] = useState('');
-  const { signIn } = useAuth();
+  const [loading, setLoading] = useState(false);
+  const { entrar } = useAuth();
   const router = useRouter();
 
   async function handleLogin() {
+    setLoading(true);
     try {
-      const data = await signIn(email, senha);
-      const role = data.usuario.role || data.usuario.tipo;
-
-      if (role === 'ADMIN') router.replace('/admin');
-      else if (role === 'PROFESSOR') router.replace('/professor');
+      const sessao = await entrar(email.trim(), senha);
+      const perfis = sessao.perfis ?? [];
+      if (perfis.includes('ADMIN')) router.replace('/admin');
+      else if (sessao.perfil === 'PROFESSOR') router.replace('/professor');
       else router.replace('/aluno');
-    } catch (err: any) {
-      Alert.alert('Erro no Login', err.message);
+    } catch (e) {
+      Alert.alert('Erro no Login', String(errMsg(e)));
+    } finally {
+      setLoading(false);
     }
   }
 
   return (
-    <KeyboardAvoidingView 
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'} 
+    <KeyboardAvoidingView
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       style={styles.container}
     >
       <ScrollView contentContainerStyle={styles.scrollContainer} keyboardShouldPersistTaps="handled">
         <View style={styles.formContainer}>
           <Text style={styles.title}>Automação de Presença</Text>
-          
+
           <TextInput
             style={styles.input}
             placeholder="E-mail institucional"
@@ -54,8 +64,12 @@ export default function LoginScreen() {
             onChangeText={setSenha}
           />
 
-          <TouchableOpacity style={styles.button} onPress={handleLogin}>
-            <Text style={styles.buttonText}>Entrar</Text>
+          <TouchableOpacity
+            style={styles.button}
+            onPress={handleLogin}
+            disabled={!email || !senha || loading}
+          >
+            <Text style={styles.buttonText}>{loading ? 'Entrando...' : 'Entrar'}</Text>
           </TouchableOpacity>
         </View>
       </ScrollView>
@@ -68,7 +82,15 @@ const styles = StyleSheet.create({
   scrollContainer: { flexGrow: 1, justifyContent: 'center', padding: 20 },
   formContainer: { backgroundColor: '#fff', padding: 24, borderRadius: 12, elevation: 4 },
   title: { fontSize: 24, fontWeight: 'bold', marginBottom: 24, textAlign: 'center', color: '#2f3640' },
-  input: { borderWidth: 1, borderColor: '#dcdde1', padding: 12, borderRadius: 8, marginBottom: 16, fontSize: 16, backgroundColor: '#fbc53110' },
+  input: {
+    borderWidth: 1,
+    borderColor: '#dcdde1',
+    padding: 12,
+    borderRadius: 8,
+    marginBottom: 16,
+    fontSize: 16,
+    backgroundColor: '#fbc53110',
+  },
   button: { backgroundColor: '#40739e', padding: 14, borderRadius: 8, alignItems: 'center' },
   buttonText: { color: '#fff', fontSize: 16, fontWeight: 'bold' },
 });

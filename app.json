@@ -1,35 +1,51 @@
 {
   "expo": {
-    "name": "Automacao Presenca Mobile",
-    "slug": "automacao-presenca-mobile",
+    "name": "presenca-mobile",
+    "slug": "presenca-mobile",
     "version": "1.0.0",
+    "scheme": "presenca",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
-    "splash": {
-      "image": "./assets/splash-icon.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#ffffff"
+    "ios": {
+      "supportsTablet": true
     },
     "android": {
-      "package": "com.automacao.presenca",
-      "permissions": [
-        "BLUETOOTH",
-        "BLUETOOTH_ADMIN",
-        "BLUETOOTH_CONNECT",
-        "BLUETOOTH_SCAN",
-        "ACCESS_FINE_LOCATION",
-        "ACCESS_COARSE_LOCATION"
-      ]
+      "adaptiveIcon": {
+        "backgroundColor": "#E6F4FE",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "package": "com.anonymous.presencamobile"
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
     },
     "plugins": [
+      "expo-router",
       [
-        "react-native-ble-plx",
+        "expo-ble-kit",
         {
-          "isBackgroundEnabled": false,
-          "bluetoothAlwaysPermission": "Permitir acesso ao Bluetooth para marcar presença nas aulas."
+          "bluetoothAlwaysPermission": "O app usa o Bluetooth para anunciar e detectar identificadores de presença em sala.",
+          "android": {
+            "advertise": true,
+            "neverForLocation": true
+          }
         }
-      ]
-    ]
+      ],
+      "expo-font"
+    ],
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "f1242201-9cb4-43b2-96c2-e3d9f05f3b58"
+      }
+    }
   }
 }

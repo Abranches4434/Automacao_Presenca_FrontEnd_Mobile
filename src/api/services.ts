@@ -22,7 +22,7 @@ export async function login(email: string, senha: string): Promise<Sessao> {
     perfis: string[];
   };
   const perfil = me.perfis?.includes('PROFESSOR') ? 'PROFESSOR' : 'ALUNO';
-  return { token: tokens.accessToken, perfil, usuarioId: me.usuario.id, nome: me.usuario.nome };
+  return { token: tokens.accessToken, perfil, perfis: me.perfis, usuarioId: me.usuario.id, nome: me.usuario.nome };
 }
 
 export async function emitirTokenBle(): Promise<TokenBle> {

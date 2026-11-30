@@ -1,6 +1,6 @@
 export type Perfil = 'ALUNO' | 'PROFESSOR';
 export type StatusPresenca = 'PRESENTE' | 'FALTA' | 'MANUAL';
-export interface Sessao { token: string; perfil: Perfil; usuarioId: string; nome: string; }
+export interface Sessao { token: string; perfil: Perfil; perfis?: string[]; usuarioId: string; nome: string; }
 // Datas/horas: "yyyy-MM-ddTHH:mm:ss"
 export interface Presenca { id: string; aulaId: string; disciplinaId: string; disciplina: string; aulaInicio: string; registradoEm: string | null; status: StatusPresenca; }
 export interface Aula { id: string; disciplinaId: string; disciplina: string; horario: string; aberta: boolean; tokenBle?: string | null; }
