@@ -27,8 +27,8 @@ export function FormCampo({ campo, valor, onChange }: { campo: Campo; valor: any
             {(campo.opcoes ?? []).map((o) => {
               const sel = valor === o;
               return (
-                <Pressable key={o} onPress={() => onChange(sel && !campo.obrigatorio ? '' : o)} style={[st.chip, sel && st.chipSel]}>
-                  <Text style={[st.chipTxt, sel && { color: '#fff' }]}>{DIAS[o] ?? bonito(o)}</Text>
+                <Pressable key={o} onPress={() => onChange(sel && !campo.obrigatorio ? '' : o)} style={[st.chip, sel ? st.chipSel : undefined]}>
+                  <Text style={[st.chipTxt, sel ? { color: '#fff' } : undefined]}>{DIAS[o] ?? bonito(o)}</Text>
                 </Pressable>
               );
             })}
@@ -95,7 +95,7 @@ function Seletor({ campo, rotulo, valor, onChange }: { campo: Campo; rotulo: str
             {carregando && <ActivityIndicator color={colors.primary} />}
             {erro && <Text style={{ color: colors.danger }}>{erro}</Text>}
             <FlatList data={itens} keyExtractor={(i) => i.id} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 8, paddingBottom: 24 }}
-              ListEmptyComponent={!carregando ? <Text style={{ color: colors.muted }}>Nenhum registro encontrado.</Text> : null}
+              ListEmptyComponent={!carregando ? <Text style={{ color: colors.muted }}>Nenhum registro encontrado.</Text> : undefined}
               renderItem={({ item }) => (
                 <Pressable onPress={() => { onChange({ id: item.id, rotulo: r.tituloItem(item) }); setAberto(false); }} style={st.opcao}>
                   <Text style={{ fontWeight: '700', color: colors.text }}>{r.tituloItem(item)}</Text>

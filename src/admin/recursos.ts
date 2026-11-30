@@ -126,7 +126,7 @@ const cursos: Recurso = {
     { id: 'matriz-add', rotulo: 'Incluir disciplina na matriz', metodo: 'POST', caminho: (c) => `/cursos/${c.id}/matriz`,
       campos: [
         { chave: 'disciplinaId', rotulo: 'Disciplina', tipo: 'ref', ref: 'disciplinas', obrigatorio: true },
-        { chave: 'periodoSugerido', rotulo: 'Período sugerido', tipo: 'numero', teclado: 'numeric' },
+        { chave: 'periodoSugerido', rotulo: 'Período sugerido', tipo: 'numero', teclado: 'numeric', obrigatorio: true, padrao: () => 1 },
         { chave: 'obrigatoria', rotulo: 'Disciplina obrigatória', tipo: 'bool', padrao: () => true },
       ] },
     desativar('/cursos', 'Desativar curso'), reativar('/cursos'),
@@ -233,7 +233,8 @@ const turmas: Recurso = {
     { id: 'encerrar', rotulo: 'Encerrar turma (fechamento)', metodo: 'POST', caminho: (t) => `/turmas/${t.id}/encerrar`, perigo: true,
       confirmar: 'Encerrar a turma calcula aprovação e reprovação dos alunos. Continuar?', visivel: (t) => t.situacao === 'EM_ANDAMENTO',
       resposta: (f) => `Turma encerrada.\nAprovados: ${f.aprovados}\nReprovados por nota: ${f.reprovadosNota}\nReprovados por falta: ${f.reprovadosFalta}` },
-    { id: 'reabrir', rotulo: 'Reabrir turma', metodo: 'POST', caminho: (t) => `/turmas/${t.id}/reabrir`, confirmar: 'Reabrir esta turma?', visivel: (t) => t.situacao === 'ENCERRADA' },
+    { id: 'reabrir', rotulo: 'Reabrir turma', metodo: 'POST', caminho: (t) => `/turmas/${t.id}/reabrir`, confirmar: 'Reabrir esta turma?', visivel: (t) => t.situacao === 'ENCERRADA',
+      campos: [{ chave: 'motivo', rotulo: 'Motivo', tipo: 'texto', obrigatorio: true }] },
     { id: 'cancelar', rotulo: 'Cancelar turma', metodo: 'DELETE', caminho: (t) => `/turmas/${t.id}`, perigo: true, confirmar: 'Cancelar esta turma?', visivel: (t) => !['CANCELADA', 'ENCERRADA'].includes(t.situacao) },
   ],
 };

@@ -20,8 +20,9 @@
       "android": {
         "buildType": "apk"
       },
+      "environment": "preview",
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://COLOQUE-AQUI-A-URL-DO-BACK"
+        "EXPO_PUBLIC_API_URL": "https://automacao-presenca-backend.onrender.com"
       }
     },
     "production": {

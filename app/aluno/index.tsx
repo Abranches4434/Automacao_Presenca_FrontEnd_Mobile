@@ -43,10 +43,12 @@ export default function Aluno() {
   // Enquanto transmite, confere a cada 4 s se o professor já registrou; para ao registrar ou ao expirar o identificador.
   useEffect(() => {
     if (!transmitindo) return;
-    const t = setInterval(() => { if (expiraEm && Date.parse(expiraEm) < Date.now()) pararBle(); else carregar(); }, 4000);
+    const t = setInterval(() => {
+      if (marcada || (expiraEm && Date.parse(expiraEm) < Date.now())) pararBle();
+      else carregar();
+    }, 4000);
     return () => clearInterval(t);
-  }, [transmitindo, expiraEm, carregar, pararBle]);
-  useEffect(() => { if (marcada && transmitindo) pararBle(); }, [marcada, transmitindo, pararBle]);
+  }, [transmitindo, expiraEm, marcada, carregar, pararBle]);
 
   const confirmar = async () => {
     setEnviando(true);
@@ -65,15 +67,15 @@ export default function Aluno() {
           refreshing={refreshing} onRefresh={atualizar} keyboardShouldPersistTaps="handled"
           ListHeaderComponent={
             <View>
-              <Card style={[st.checkin, marcada && st.checkinOn]}>
+              <Card style={marcada ? st.checkin : { ...st.checkin, ...st.checkinOn }}>
                 <View style={[st.circle, marcada ? st.circleOn : st.circleOff]}>
                   <MaterialCommunityIcons size={52} name={marcada ? 'map-marker-check' : transmitindo ? 'map-marker-radius' : 'map-marker-outline'}
                     color={marcada ? colors.primary : colors.accent} />
                 </View>
-                <Text style={[st.cTitle, marcada && st.onDark]}>
+                <Text style={marcada ? st.cTitle : { ...st.cTitle, ...st.onDark }}>
                   {!aula ? 'Nenhuma chamada aberta' : marcada ? 'Presença registrada' : 'Presença não registrada'}
                 </Text>
-                <Text style={[st.cSub, marcada && { color: colors.onPrimarySoft }]}>
+                <Text style={marcada ? st.cSub : { ...st.cSub, color: colors.onPrimarySoft }}>
                   {!aula ? 'Quando o professor abrir a chamada, ela aparece aqui.\nPuxe a tela para baixo para atualizar.'
                     : marcada ? (aula.registradoEm ? `${fmtData(aula.registradoEm)} às ${fmtHora(aula.registradoEm)} · ${atual!.nome}`
                       : `${atual!.nome} · aula às ${aula.horario}`)

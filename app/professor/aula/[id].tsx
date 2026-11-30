@@ -77,7 +77,7 @@ export default function PautaProfessor() {
             </View>
           }
           ListEmptyComponent={<Text style={{ color: colors.muted }}>Nenhum aluno matriculado nesta turma.</Text>}
-          ListFooterComponent={alunos.some((a) => !presente(a)) ? <Text style={st.tip}>Toque em um aluno ausente para lançar presença manual.</Text> : null}
+          ListFooterComponent={alunos.some((a) => !presente(a)) ? <Text style={st.tip}>Toque em um aluno ausente para lançar presença manual.</Text> : undefined}
           renderItem={({ item }) => {
             const ok = presente(item);
             return (

@@ -27,7 +27,11 @@ export default function Professor() {
 
   const alternar = async (a: Aula) => {
     setBusy(a.id);
-    try { a.aberta ? await encerrarChamada(a.id) : await abrirChamada(a.id); await carregar(); }
+    try {
+      if (a.aberta) await encerrarChamada(a.id);
+      else await abrirChamada(a.id);
+      await carregar();
+    }
     catch (e) { Alert.alert('Erro', errMsg(e)); }
     finally { setBusy(null); }
   };

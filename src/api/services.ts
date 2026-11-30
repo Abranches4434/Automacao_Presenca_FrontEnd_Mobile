@@ -36,13 +36,14 @@ export async function login(email: string, senha: string): Promise<Sessao> {
     const admin = (c.roles ?? []).some((p: string) => /ADMIN/i.test(p));
     if (!admin && !c.professorId && !c.estudanteId) throw new Error(SEM_PERFIL);
     return { perfil: admin ? 'ADMIN' : c.professorId ? 'PROFESSOR' : 'ALUNO', usuarioId: c.sub,
-      nome: c.nome ?? String(c.email ?? 'Usuário').split('@')[0], estudanteId: c.estudanteId, professorId: c.professorId, senhaTemporaria: !!t.senhaTemporaria };
+      nome: String(c.email ?? c.sub ?? 'Usuário').split('@')[0], estudanteId: c.estudanteId, professorId: c.professorId, senhaTemporaria: !!t.senhaTemporaria };
   } catch (e) { setTokens(null, null); throw e; }
 }
 export async function logout(): Promise<void> {
   const r = getRefreshToken();
-  setTokens(null, null);
-  if (r) { try { await api.post('/auth/logout', { refreshToken: r }); } catch { /* já saiu do app */ } }
+  try { if (r) await api.post('/auth/logout', { refreshToken: r }); }
+  catch { /* já saiu do app */ }
+  finally { setTokens(null, null); }
 }
 export async function trocarSenha(senhaAntiga: string, novaSenha: string): Promise<void> {
   await api.patch('/me/senha', { senhaAntiga, novaSenha });
@@ -101,7 +102,10 @@ export async function aulasHoje(): Promise<Aula[]> {
   const aulas = await api.get('/me/aulas', { params: { perfil: 'PROFESSOR' } }).then((r) => page(r.data));
   return Promise.all(aulas.map(async (a: any) => toAula(a, a.status === 'CHAMADA_ABERTA' ? await chamada(a.id) : null)));
 }
-export async function abrirChamada(id: string): Promise<void> { await api.post(`/aulas/${id}/abrir-chamada`, {}); }
+export async function abrirChamada(id: string): Promise<{ codigo: string; expiraEm: string } | null> {
+  const { data } = await api.post(`/aulas/${id}/abrir-chamada`, {});
+  return data?.codigo ? { codigo: data.codigo, expiraEm: data.expiraEm } : null;
+}
 export async function encerrarChamada(id: string): Promise<void> { await api.post(`/aulas/${id}/encerrar-chamada`); }
 
 // Pauta de presença: matrículas ativas da turma + registros da aula (quem não registrou fica PENDENTE).

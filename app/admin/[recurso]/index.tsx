@@ -71,8 +71,8 @@ export default function ListaAdmin() {
             {r.filtroStatus && (
               <View style={st.chips}>
                 {(['ativos', 'inativos', 'todos'] as StatusSel[]).map((s) => (
-                  <Pressable key={s} onPress={() => { setStatusSel(s); aplicar(s); }} style={[st.chip, statusSel === s && st.chipSel]}>
-                    <Text style={[st.chipTxt, statusSel === s && { color: '#fff' }]}>{s[0].toUpperCase() + s.slice(1)}</Text>
+                  <Pressable key={s} onPress={() => { setStatusSel(s); aplicar(s); }} style={[st.chip, statusSel === s ? st.chipSel : undefined]}>
+                    <Text style={[st.chipTxt, statusSel === s ? { color: '#fff' } : undefined]}>{s[0].toUpperCase() + s.slice(1)}</Text>
                   </Pressable>
                 ))}
               </View>
@@ -94,9 +94,9 @@ export default function ListaAdmin() {
             )}
           </View>
         }
-        ListEmptyComponent={!carregando ? <Text style={{ color: colors.muted, textAlign: 'center', marginTop: 20 }}>Nenhum registro encontrado.</Text> : null}
+        ListEmptyComponent={!carregando ? <Text style={{ color: colors.muted, textAlign: 'center', marginTop: 20 }}>Nenhum registro encontrado.</Text> : undefined}
         ListFooterComponent={carregando ? <ActivityIndicator color={colors.primary} style={{ marginTop: 12 }} />
-          : !ultima ? <Button title="Carregar mais" variant="outline" onPress={() => buscar(pagina + 1, false)} /> : null}
+          : !ultima ? <Button title="Carregar mais" variant="outline" onPress={() => buscar(pagina + 1, false)} /> : undefined}
         renderItem={({ item }) => {
           const m = r.marca?.(item);
           return (
