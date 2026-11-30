@@ -1,93 +1,48 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { BleManager } from 'expo-ble-kit';
-import { errMsg } from '../api/client';
-import { BLE_CONFIG, ehTokenBle } from './config';
+// src/ble/usePresenceScanner.ts
+import { useState } from 'react';
+import { BleManager } from 'react-native-ble-plx';
+import { apiClient } from '../api/client';
 
-export interface DeteccaoColetada {
-  identificador: string;
-  rssi: number;
-}
+const manager = new BleManager();
 
-type Amostra = { rssi: number; hora: number };
-
-const mediana = (valores: number[]): number => {
-  const ordenados = [...valores].sort((a, b) => a - b);
-  return ordenados[Math.floor(ordenados.length / 2)];
-};
-
-export function usePresenceScanner(onResultado: (deteccoes: DeteccaoColetada[]) => void) {
+export function usePresenceScanner() {
   const [scanning, setScanning] = useState(false);
-  const [erro, setErro] = useState<string | null>(null);
-  const sessao = useRef<ReturnType<typeof BleManager.startScan> | null>(null);
-  const temporizador = useRef<ReturnType<typeof setInterval> | null>(null);
-  const amostras = useRef<Map<string, Amostra[]>>(new Map());
-  const callback = useRef(onResultado);
 
-  useEffect(() => {
-    callback.current = onResultado;
-  }, [onResultado]);
-
-  const parar = useCallback(() => {
-    if (temporizador.current) {
-      clearInterval(temporizador.current);
-      temporizador.current = null;
-    }
-    sessao.current?.stop();
-    sessao.current = null;
-    amostras.current.clear();
-    setScanning(false);
-  }, []);
-
-  const coletar = useCallback(() => {
-    const agora = Date.now();
-    const prontos: DeteccaoColetada[] = [];
-    for (const [identificador, lista] of amostras.current) {
-      const recentes = lista.filter((a) => agora - a.hora <= BLE_CONFIG.expiracaoMs);
-      if (recentes.length >= BLE_CONFIG.leiturasMinimas) {
-        prontos.push({ identificador, rssi: mediana(recentes.map((a) => a.rssi)) });
-      }
-    }
-    amostras.current.clear();
-    if (prontos.length) callback.current(prontos);
-  }, []);
-
-  const iniciar = useCallback(async () => {
-    parar();
-    setErro(null);
+  const scanAndCheckin = async (aulaId: number) => {
+    setScanning(true);
     try {
-      const permissoes = await BleManager.requestPermissionsAsync();
-      if (permissoes.scan !== 'granted' || permissoes.connect !== 'granted') {
-        throw new Error('Permissões de varredura e conexão Bluetooth negadas.');
-      }
-      sessao.current = BleManager.startScan(
-        { allowDuplicates: true, reportIntervalMs: 0 },
-        (resultados) => {
-          const agora = Date.now();
-          for (const resultado of resultados) {
-            for (const uuid of resultado.serviceUUIDs) {
-              const identificador = uuid.toLowerCase();
-              if (!ehTokenBle(identificador)) continue;
-              const lista = (amostras.current.get(identificador) ?? [])
-                .filter((a) => agora - a.hora <= BLE_CONFIG.expiracaoMs);
-              lista.push({ rssi: resultado.rssi, hora: agora });
-              amostras.current.set(identificador, lista);
-            }
-          }
-        },
-        (falha) => {
-          setErro(String(errMsg(falha)));
-          parar();
-        },
-      );
-      temporizador.current = setInterval(coletar, BLE_CONFIG.janelaMs);
-      setScanning(true);
+      manager.startDeviceScan(null, null, async (error, device) => {
+        if (error) {
+          setScanning(false);
+          return;
+        }
+
+        // Se encontrar o dispositivo beacon da aula (exemplo filtrando por prefixo ou UUID)
+        if (device && device.name?.includes('AUT_PRESENCA')) {
+          manager.stopDeviceScan();
+          
+          // Envia o payload BLE detectado para o backend validar a presença
+          await apiClient.post('/api/aulas/checkin-ble', {
+            aulaId,
+            beaconUuid: device.id,
+            rssi: device.rssi,
+          });
+          
+          setScanning(false);
+        }
+      });
+
+      // Parar varredura após 10 segundos por segurança
+      setTimeout(() => {
+        manager.stopDeviceScan();
+        setScanning(false);
+      }, 10000);
+
     } catch (e) {
-      setErro(String(errMsg(e)));
-      parar();
+      setScanning(false);
+      throw e;
     }
-  }, [coletar, parar]);
+  };
 
-  useEffect(() => parar, [parar]);
-
-  return { scanning, erro, iniciar, parar };
+  return { scanAndCheckin, scanning };
 }
